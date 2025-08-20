@@ -15,4 +15,4 @@ class ExpWMSE(nn.Module):
         weights = torch.exp(self.b * ((target / self.scale) ** self.c))
         weights = torch.clamp(weights, max=self.max_weight)
 
-        return torch.mean(weights * (prediction - target) ** 2)
+        return weights * (prediction - target) ** 2

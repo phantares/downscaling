@@ -25,4 +25,4 @@ class SPL(nn.Module):
         wmse = self.wmse(prediction, target)
         crps = self.crps(prediction, target)
 
-        return self.weights[0] * wmse + self.weights[1] * crps
+        return self.weights[0] * wmse + self.weights[1] * crps.reshape(-1, 1, 1, 1)

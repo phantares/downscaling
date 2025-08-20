@@ -24,4 +24,4 @@ class ExpwSSIM(nn.Module):
         expwmse = self.expw(prediction, target)
         ssim = self.ssim(prediction, target)
 
-        return self.weights[0] * expwmse + self.weights[1] * ssim
+        return self.weights[0] * expwmse + self.weights[1].reshape(-1, 1, 1, 1)

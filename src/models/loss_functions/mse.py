@@ -9,6 +9,6 @@ class MSE(nn.Module):
         if mask is not None:
             mse = ((prediction - target) ** 2 * mask).sum() / (mask.sum() + 1e-6)
         else:
-            mse = nn.MSELoss()(prediction, target)
+            mse = nn.MSELoss(reduction="none")(prediction, target)
 
         return mse
