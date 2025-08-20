@@ -32,7 +32,7 @@ class GanFramework(LightningModule):
         self.test_outputs = []
 
     def forward(self, **inputs):
-        inputs = self.scaler.scale(**inputs)
+        inputs = self.scaler(**inputs)
         output = self.generator(**inputs)
 
         return output

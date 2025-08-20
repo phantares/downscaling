@@ -23,7 +23,7 @@ class SimpleFramework(LightningModule):
         self.test_outputs = []
 
     def forward(self, **inputs):
-        inputs = self.scaler.scale(**inputs)
+        inputs = self.scaler(**inputs)
         output = self.model(**inputs)
 
         return output

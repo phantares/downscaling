@@ -27,7 +27,7 @@ class EdmFramework(LightningModule):
         self.test_outputs = []
 
     def forward(self, noisy_image, sigma, **inputs):
-        inputs = self.scaler.scale(**inputs)
+        inputs = self.scaler(**inputs)
 
         c_skip = self.sigma_data**2 / (sigma**2 + self.sigma_data**2)
         c_out = sigma * self.sigma_data / (sigma**2 + self.sigma_data**2).sqrt()

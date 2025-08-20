@@ -31,7 +31,7 @@ class ScalerLoader(nn.Module):
 
         return scaling_function
 
-    def scale(self, **inputs):
+    def forward(self, **inputs):
         if self.scale_rain:
             rain = inputs["input_surface"][
                 :,
