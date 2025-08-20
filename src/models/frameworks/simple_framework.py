@@ -3,7 +3,7 @@ import torch
 
 from ..scaling_functions import ScalerLoader
 from ..architectures import ModelType
-from ..loss_functions import LossType
+from ..loss_functions import LossLoader
 from ...utils import get_scheduler_with_warmup
 
 
@@ -17,7 +17,7 @@ class SimpleFramework(LightningModule):
         self.model = ModelType[model_configs.architecture.name].value(
             **model_configs.architecture.config
         )
-        self.loss = LossType[model_configs.loss.name].value(**model_configs.loss.config)
+        self.loss = LossLoader(model_configs.loss)
         self.optimizer = model_configs.optimizer
 
         self.test_outputs = []
