@@ -53,6 +53,7 @@ class EdmFigureLogger(Callback):
             case = f"case_{batch_index}"
             if trainer.current_epoch == self.val_epoch:
                 self.log_tensorboard_image(trainer, f"{case}/target", target[0, 0])
+            self.log_tensorboard_image(trainer, f"{case}/input", target[0, 0] + n[0, 0])
             self.log_tensorboard_image(trainer, f"{case}/output", output[0, 0])
 
     def log_tensorboard_image(self, trainer, title: str, data):

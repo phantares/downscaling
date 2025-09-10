@@ -4,6 +4,7 @@ import torch
 from ..scaling_functions import ScalerLoader
 from ..architectures import ModelType
 from ..loss_functions import LossLoader
+from ..samplers import edm_sample
 from ...utils import get_scheduler_with_warmup
 
 
@@ -23,6 +24,8 @@ class EdmFramework(LightningModule):
         self.P_mean = model_configs.framework.config.P_mean
         self.P_std = model_configs.framework.config.P_std
         self.sigma_data = model_configs.framework.config.sigma_data
+        self.sigma_min = model_configs.framework.config.sigma_min if "sigma_min" in model_configs.framework.config else 0
+        self.sigma_max = model_configs.framework.config.sigma_max if "sigma_max" in model_configs.framework.config else float("inf")
 
         self.test_outputs = []
 
@@ -47,6 +50,7 @@ class EdmFramework(LightningModule):
 
         rnd_normal = torch.randn([target.shape[0], 1, 1, 1], device=target.device)
         sigma = (rnd_normal * self.P_std + self.P_mean).exp()
+        sigma = sigma.clamp(min=self.sigma_min, max=self.sigma_max)
         weight = (sigma**2 + self.sigma_data**2) / (sigma * self.sigma_data) ** 2
 
         n = torch.randn_like(target) * sigma
@@ -108,22 +112,24 @@ class EdmFramework(LightningModule):
 
         return loss
 
-    # def test_step(self, batch, batch_index: int):
-    #    inputs, target = batch
-    #    loss, output = self.general_step(inputs, target)
+    def test_step(self, batch, batch_index: int):
+        inputs, target = batch
+        noise = torch.randn_like(target)
+        output = edm_sample(self, noise, inputs)
+        loss = torch.nn.MSELoss()(output, target)
 
-    #    self.log(
-    #        f"test_loss",
-    #        loss,
-    #        on_step=False,
-    #        on_epoch=True,
-    #        prog_bar=True,
-    #        sync_dist=True,
-    #    )
+        self.log(
+            f"test_loss",
+            loss,
+            on_step=False,
+            on_epoch=True,
+            prog_bar=True,
+            sync_dist=True,
+        )
 
-    #    if self.scaler.scale_rain:
-    #        output = self.scaler.rain_scaler.inverse(output)
+        if self.scaler.scale_rain:
+            output = self.scaler.rain_scaler.inverse(output)
 
-    #    self.test_outputs.append(output.cpu().numpy())
+        self.test_outputs.append(output.cpu().numpy())
 
-    #    return loss
+        return loss
