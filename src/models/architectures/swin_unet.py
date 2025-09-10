@@ -30,6 +30,7 @@ class SwinUnet(nn.Module):
         drop_path_rate: float = 0.2,
         residual: bool = False,
         interpolation: bool = False,
+        end_relu: bool = True,
         **configs,
     ) -> None:
         """
@@ -51,6 +52,7 @@ class SwinUnet(nn.Module):
             drop_path_rate (float, optional): Maximum of stochastic depth rate. Default: 0.2
             residual (bool, optional): Whether to use residual connection. Default: False
             interpolation (bool, optional): Whether to do interpolation for input. Default: False
+            end_relu (bool, optional): Whether do ReLU before output. Default: True
             configs: Other settings.
         """
 
@@ -117,7 +119,7 @@ class SwinUnet(nn.Module):
             output_channels=output_channels,
         )
 
-        self.relu = nn.ReLU()
+        self.relu = end_relu
 
     def forward(
         self,
@@ -160,7 +162,8 @@ class SwinUnet(nn.Module):
         if self.res:
             x += input_surface
 
-        # x = self.relu(x)
+        if self.relu:
+            x = nn.ReLU()(x)
 
         return x
 
