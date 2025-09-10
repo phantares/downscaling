@@ -7,7 +7,7 @@ class SSIM(nn.Module):
         super().__init__()
 
         self.scale = scale
-        self.ssim = StructuralSimilarityIndexMeasure(data_range=1.0)
+        self.ssim = StructuralSimilarityIndexMeasure(data_range=1.0, reduction=None)
 
     def forward(self, prediction, target):
         prediction = prediction / (prediction + self.scale)

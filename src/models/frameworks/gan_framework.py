@@ -4,7 +4,7 @@ import torch.nn as nn
 
 from ..scaling_functions import ScalerLoader
 from ..architectures import ModelType
-from ..loss_functions import LossType
+from ..loss_functions import LossLoader
 from ...utils import get_scheduler_with_warmup
 
 
@@ -24,9 +24,7 @@ class GanFramework(LightningModule):
         )
 
         self.weight = model_configs.framework.discriminator.weight
-        self.loss_g = LossType[model_configs.loss.name].value(
-            **model_configs.loss.config
-        )
+        self.loss_g = LossLoader(model_configs.loss)
         self.loss_d = nn.BCELoss()
         self.optimizer = model_configs.optimizer
 
@@ -34,7 +32,7 @@ class GanFramework(LightningModule):
         self.test_outputs = []
 
     def forward(self, **inputs):
-        inputs = self.scaler.scale(**inputs)
+        inputs = self.scaler(**inputs)
         output = self.generator(**inputs)
 
         return output

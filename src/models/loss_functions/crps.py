@@ -34,7 +34,7 @@ class CRPS(nn.Module):
         diff_sq = (prediction_cdf - target_cdf) ** 2
         crps = torch.trapz(diff_sq, x, dim=1)
 
-        return torch.mean(crps)
+        return crps
 
     def _calculate_cdf(self, data, thresholds):
         data = data.unsqueeze(1)

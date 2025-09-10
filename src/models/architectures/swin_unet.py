@@ -22,6 +22,7 @@ class SwinUnet(nn.Module):
         surface_channels: int,
         upper_channels: int = 0,
         scalar_channels: int = 0,
+        noise_channels: int = 0,
         output_channels: int = 1,
         upper_levels: int = 0,
         drop_rate: float = 0.0,
@@ -29,6 +30,7 @@ class SwinUnet(nn.Module):
         drop_path_rate: float = 0.2,
         residual: bool = False,
         interpolation: bool = False,
+        end_relu: bool = True,
         **configs,
     ) -> None:
         """
@@ -42,6 +44,7 @@ class SwinUnet(nn.Module):
             surface_channels (int): Channels of surface variables.
             upper_channels (int, optional): Channels of upper variables. Default: 0
             scalar_channels (int, optional): Channels of scalar variables. Default: 0
+            noise_channels (int, optional): Channels of noisy images. Default: 0
             output_channels (int, optional): Channels of output variables. Default: 1
             upper_levels (int, optional): Number of levels in upper tensor. Default: 0
             drop_rate (float, optional): Dropout rate. Default: 0.0
@@ -49,6 +52,7 @@ class SwinUnet(nn.Module):
             drop_path_rate (float, optional): Maximum of stochastic depth rate. Default: 0.2
             residual (bool, optional): Whether to use residual connection. Default: False
             interpolation (bool, optional): Whether to do interpolation for input. Default: False
+            end_relu (bool, optional): Whether do ReLU before output. Default: True
             configs: Other settings.
         """
 
@@ -72,6 +76,7 @@ class SwinUnet(nn.Module):
             surface_channels=surface_channels,
             upper_channels=upper_channels,
             scalar_channels=scalar_channels,
+            noise_channels=noise_channels + 1 if noise_channels > 0 else noise_channels,
         )
 
         self.layers = nn.ModuleList()
@@ -114,19 +119,23 @@ class SwinUnet(nn.Module):
             output_channels=output_channels,
         )
 
-        self.relu = nn.ReLU()
+        self.relu = end_relu
 
     def forward(
         self,
         input_surface: torch.Tensor,
         input_upper: torch.Tensor | None = None,
         input_scalar: torch.Tensor | None = None,
+        noisy_image: torch.Tensor | None = None,
+        sigma: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """
         Args:
             input_surface (torch.Tensor): (B, C_surface, imgH, imgW).
             input_upper (torch.Tensor, optional): (B, C_upper, imgZ, imgH, imgW).
             input_scalar (torch.Tensor): (B, C_scalar).
+            noisy_image (torch.Tensor): (B, C_noise, imgH, imgW).
+            sigma (torch.Tensor): (B,).
         Returns:
             x (torch.Tensor): (B, 1, imgH, imgW)
         """
@@ -136,7 +145,9 @@ class SwinUnet(nn.Module):
             if input_upper is not None:
                 input_upper = F.interpolate(input_upper, size=tuple(self.shape))
 
-        x = self.patch_embed(input_surface, input_upper, input_scalar)
+        x = self.patch_embed(
+            input_surface, input_upper, input_scalar, noisy_image, sigma
+        )
         x = self.layers[0](x)
         skip = x
         x = self.downsample(x)
@@ -151,7 +162,8 @@ class SwinUnet(nn.Module):
         if self.res:
             x += input_surface
 
-        x = self.relu(x)
+        if self.relu:
+            x = nn.ReLU()(x)
 
         return x
 
@@ -168,6 +180,7 @@ class PatchEmbedding(nn.Module):
         surface_channels: int,
         upper_channels: int = 0,
         scalar_channels: int = 0,
+        noise_channels: int = 0,
     ) -> None:
         """
         Args:
@@ -176,12 +189,13 @@ class PatchEmbedding(nn.Module):
             surface_channels (int): Channels of surface variables.
             upper_channels (int, optional): Channels of upper variables. Default: 0
             scalar_channels (int, optional): Channels of scalar variables. Default: 0
+            noise_channels (int, optional): Channels of noisy images. Default: 0
         """
 
         super().__init__()
 
         self.conv_surface = nn.Conv2d(
-            in_channels=surface_channels + scalar_channels,
+            in_channels=surface_channels + scalar_channels + noise_channels,
             out_channels=dim,
             kernel_size=patch_shape[1:],
             stride=patch_shape[1:],
@@ -200,12 +214,16 @@ class PatchEmbedding(nn.Module):
         input_surface: torch.Tensor,
         input_upper: torch.Tensor | None = None,
         input_scalar: torch.Tensor | None = None,
+        noisy_image: torch.Tensor | None = None,
+        sigma: torch.Tensor | None = None,
     ) -> torch.Tensor:
         """
         Args:
             input_surface (torch.Tensor): (B, C_surface, imgH, imgW).
             input_upper (torch.Tensor, optional): (B, C_upper, imgZ, imgH, imgW).
             input_scalar (torch.Tensor): (B, C_scalar).
+            noisy_image (torch.Tensor): (B, C_noise, imgH, imgW).
+            sigma (torch.Tensor): (B,).
         Returns:
             x (torch.Tensor): (B, Z*H*W, dim).
         """
@@ -216,6 +234,12 @@ class PatchEmbedding(nn.Module):
             input_surface = torch.cat(
                 [input_surface, scalar_map], 1
             )  # (B, C_surface+C_scalar, H, W)
+        if noisy_image is not None:
+            B, _, H, W = input_surface.shape
+            sigma_map = repeat(sigma, "b -> b 1 h w", h=H, w=W)
+            input_surface = torch.cat(
+                [input_surface, noisy_image, sigma_map], 1
+            )  # (B, C_surface+C_scalar+C_noise+1, H, W)
 
         embedding_surface = self.conv_surface(input_surface)  # (B, dim, H, W)
         x = embedding_surface.unsqueeze(-3)  # (B, dim, 1, H, W)

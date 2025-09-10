@@ -14,7 +14,7 @@ class ThresholdWMSE(nn.Module):
 
     def forward(self, prediction, target):
         weights = self._calculate_weights_sum(target)
-        return torch.mean(weights * (prediction - target) ** 2)
+        return weights * (prediction - target) ** 2
 
     def _calculate_weights_sum(self, target):
         bin_index = torch.bucketize(target, self.thresholds, right=True)
