@@ -1,0 +1,5 @@
+name: edm
+config: 
+  P_mean: 0
+  P_std: 1.2
+  sigma_data: 0.5
