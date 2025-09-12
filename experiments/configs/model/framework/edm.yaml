@@ -1,5 +1,6 @@
 name: edm
 config: 
-  P_mean: 0
-  P_std: 1.2
-  sigma_data: 0.5
+  P_mean: 3.49
+  P_std: 1.3
+  sigma_data: 21.89
+  sigma_max: 3000
